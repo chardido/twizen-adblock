@@ -273,6 +273,8 @@ export class Timeline {
   private lastCc = 0;
   private cc: { [sn: number]: number } = {};
   private known: number[] = [];
+  private snOf = new Map<string, number>();
+  private uriOf: { [sn: number]: string } = {};
   private elide = false;
   private lastSrc: string | undefined;
   private switchSn: number | null = null;
@@ -310,8 +312,17 @@ export class Timeline {
       }
     }
     if (from > 0) use = use.slice(from);
+    // LIVE-SEQUENCE can vanish mid-break: a segment keeps the number it was first given
+    let adj = 0;
+    for (let i = use.length - 1; i >= 0; i--) {
+      const was = this.snOf.get(absolute(use[i].uri, base).split('?')[0]);
+      if (was !== undefined) {
+        adj = this.raw(use[i], p) - this.skew - was;
+        break;
+      }
+    }
     let forceDisc = false;
-    const firstRaw = this.raw(use[0], p);
+    const firstRaw = this.raw(use[0], p) - adj;
     if (this.elide && this.lastSn !== null) {
       if (firstRaw - this.skew > this.lastSn + 1) {
         this.skew = firstRaw - (this.lastSn + 1);
@@ -327,7 +338,7 @@ export class Timeline {
     const ccs: number[] = [];
     for (let i = 0; i < use.length; i++) {
       const e = use[i];
-      const sn = this.raw(e, p) - this.skew;
+      const sn = this.raw(e, p) - adj - this.skew;
       let cc: number;
       if (this.cc[sn] !== undefined) {
         cc = this.cc[sn];
@@ -367,8 +378,16 @@ export class Timeline {
         this.cc[sns[i]] = ccs[i];
         this.known.push(sns[i]);
       }
+      const uri = absolute(use[i].uri, base).split('?')[0];
+      this.snOf.set(uri, sns[i]);
+      this.uriOf[sns[i]] = uri;
     }
-    while (this.known.length > this.memory) delete this.cc[this.known.shift() as number];
+    while (this.known.length > this.memory) {
+      const old = this.known.shift() as number;
+      delete this.cc[old];
+      if (this.snOf.get(this.uriOf[old]) === old) this.snOf.delete(this.uriOf[old]);
+      delete this.uriOf[old];
+    }
     const lastSn = sns[sns.length - 1];
     if (this.switchSn !== null && lastSn >= this.switchSn) this.switchSn = null;
     if (this.lastSn === null || lastSn >= this.lastSn) {

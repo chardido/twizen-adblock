@@ -221,8 +221,9 @@ export class AdController {
 
   /** Prima playlist del livello e break in corso: si risponde a hls.js solo quando compare contenuto reale. */
   private async hold(original: string, ctx: PlaylistContext): Promise<string> {
-    const deadline = this.now() + AD_TUNING.holdMaxMs;
-    while (!this.destroyed && this.now() < deadline) {
+    const start = this.now();
+    const deadline = (): number => Math.min(start + AD_TUNING.holdCapMs, Math.max(start + AD_TUNING.holdMaxMs, (this.info.endsAtMs || 0) + AD_TUNING.holdGraceMs));
+    while (!this.destroyed && this.now() < deadline()) {
       await this.sleep(AD_TUNING.holdPollMs);
       if (this.destroyed) return original;
       let t: string;
@@ -232,6 +233,7 @@ export class AdController {
         continue;
       }
       const a = analyze(t);
+      if (a.info.active) this.updateInfo(a.info);
       if (!a.info.active && a.info.contentSegments > 0) {
         this.endBreak(a.info);
         this.timeline.markGap();

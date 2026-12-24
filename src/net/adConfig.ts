@@ -63,6 +63,9 @@ export const AD_SIGNALS = {
 export const AD_TUNING = {
   /** Tempo massimo di attesa del primo contenuto reale senza alternativa (poi si torna alla riproduzione normale). */
   holdMaxMs: 75000,
+  /** Longer pod announced: wait for its end + holdGraceMs, up to holdCapMs. */
+  holdCapMs: 240000,
+  holdGraceMs: 15000,
   /** Intervallo con cui si ricontrolla la playlist durante l'attesa. */
   holdPollMs: 1500,
   /** Finche' dopo un break i segmenti reali sono meno di cosi', se l'alternativa e' ancora calda la si usa. */
