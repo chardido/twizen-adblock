@@ -170,3 +170,15 @@ describe('AdController', () => {
     expect(asked).toEqual(['ps4']);
   });
 });
+
+it('hold outlasts 75 s while the announced pod runs', async () => {
+  let t = 0;
+  const c = new AdController({
+    login: 'x', enabled: true, sources: [], sink: sink().k, log: () => {}, now: () => t,
+    sleep: async (ms) => void (t += ms),
+    io: { fetchText: async () => fx(t < 80000 ? 'tv-midroll-allads.m3u8' : 'tv-midroll-after.m3u8') },
+  });
+  c.process(MASTER, { kind: 'master', url: 'https://u/master' });
+  expect(await c.process(fx('tv-midroll-allads.m3u8'), P)).not.toContain('Amazon');
+  expect(t).toBeGreaterThan(75000);
+});
